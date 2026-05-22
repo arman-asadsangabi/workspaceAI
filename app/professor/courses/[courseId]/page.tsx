@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { UploadMaterialForm } from "./upload-material-form";
+import { JoinCodePill } from "./join-code-pill";
 
 export default async function ProfessorCoursePage({
   params,
@@ -23,6 +24,13 @@ export default async function ProfessorCoursePage({
   });
   if (!course) notFound();
 
+  const totalArtifacts = course.topics.reduce((n, t) => n + t.artifacts.length, 0);
+  const approvedArtifacts = course.topics.reduce(
+    (n, t) => n + t.artifacts.filter((a) => a.approved).length,
+    0,
+  );
+  const allApproved = totalArtifacts > 0 && approvedArtifacts === totalArtifacts;
+
   return (
     <div className="space-y-10">
       <header>
@@ -30,13 +38,24 @@ export default async function ProfessorCoursePage({
           ← All courses
         </Link>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">{course.title}</h1>
-        <p className="mt-1 font-mono text-xs text-zinc-500">join code: {course.joinCode}</p>
-        <div className="mt-3 flex gap-3 text-sm">
+        <JoinCodePill code={course.joinCode} />
+        <div className="mt-4 flex flex-wrap gap-3 text-sm">
           <Link
             href={`/professor/courses/${courseId}/review`}
             className="rounded-md border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
           >
             Review &amp; approve
+            {totalArtifacts > 0 && (
+              <span
+                className={`ml-2 rounded-full px-2 py-0.5 text-xs ${
+                  allApproved
+                    ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
+                    : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                }`}
+              >
+                {approvedArtifacts} / {totalArtifacts}
+              </span>
+            )}
           </Link>
           <Link
             href={`/professor/courses/${courseId}/analytics`}
@@ -50,7 +69,7 @@ export default async function ProfessorCoursePage({
       <section>
         <h2 className="text-base font-medium">Upload material</h2>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          PDF, DOCX, or PPTX. MVP cap: 15 MB / ~30 pages.
+          PDF, DOCX, or PPTX. MVP cap: 15 MB / ~30 pages. Processing takes 30–90 seconds.
         </p>
         <UploadMaterialForm courseId={courseId} />
       </section>
@@ -58,7 +77,9 @@ export default async function ProfessorCoursePage({
       <section>
         <h2 className="text-base font-medium">Materials</h2>
         {course.materials.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">None yet.</p>
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            Nothing uploaded yet.
+          </p>
         ) : (
           <ul className="mt-3 space-y-2">
             {course.materials.map((m) => (
@@ -66,9 +87,9 @@ export default async function ProfessorCoursePage({
                 key={m.id}
                 className="flex items-center justify-between rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-950"
               >
-                <span>{m.fileName}</span>
+                <span className="truncate">{m.fileName}</span>
                 <span
-                  className={`text-xs ${
+                  className={`shrink-0 text-xs ${
                     m.status === "READY"
                       ? "text-green-600"
                       : m.status === "FAILED"
@@ -88,12 +109,13 @@ export default async function ProfessorCoursePage({
         <h2 className="text-base font-medium">Topics</h2>
         {course.topics.length === 0 ? (
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            Topics appear here after a material is processed.
+            Topics appear here once a material finishes processing.
           </p>
         ) : (
           <ul className="mt-3 space-y-2">
             {course.topics.map((t) => {
               const approved = t.artifacts.filter((a) => a.approved).length;
+              const total = t.artifacts.length;
               return (
                 <li
                   key={t.id}
@@ -101,8 +123,14 @@ export default async function ProfessorCoursePage({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-medium">{t.name}</span>
-                    <span className="text-xs text-zinc-500">
-                      {approved} / {t.artifacts.length} approved
+                    <span
+                      className={`text-xs ${
+                        approved === total && total > 0
+                          ? "text-green-600"
+                          : "text-zinc-500"
+                      }`}
+                    >
+                      {approved} / {total} approved
                     </span>
                   </div>
                 </li>

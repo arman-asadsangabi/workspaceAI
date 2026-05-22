@@ -66,6 +66,10 @@ You need:
 - A Supabase project (Database URL + anon key + service-role key) with a Storage bucket named `materials` (or whatever `SUPABASE_STORAGE_BUCKET` points to).
 - An Anthropic API key.
 
+## Deploying (Vercel)
+
+`vercel.json` sets the build command (`pnpm db:generate && pnpm build`) and bumps `maxDuration` for the two slow API routes (material processing, insight). Set the same env vars from `.env.example` in the Vercel project. **Use the Supabase pooled connection (port 6543) for `DATABASE_URL` on Vercel** — serverless instances spin up cold and exhaust direct connections quickly. Use the direct connection (port 5432) only for `DIRECT_URL` (Prisma migrations).
+
 ## Build order (mirrors the plan)
 
 Phase 0 — skeleton (done): Next.js, Prisma schema, auth, role-gated routes.
@@ -73,7 +77,7 @@ Phase 1 — ingestion + generation (done): upload → extract → topic-split �
 Phase 2 — student study experience (done): four renderers + `LearningEvent` writes.
 Phase 3 — professor review gate (done): approve / regenerate per artifact; students only see `approved=true`.
 Phase 4 — analytics (done): per-topic mastery + class fingerprint roster + second-pass Claude insight banner.
-Phase 5 — adaptation + polish (partially done): per-student artifact ordering implemented; momentum UI / empty states / styling still to refine.
+Phase 5 — adaptation + polish (done): per-student artifact ordering, momentum widget, per-student self-mastery view, polished empty states, Vercel config.
 
 ## Conventions
 
