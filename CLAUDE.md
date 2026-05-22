@@ -66,9 +66,22 @@ You need:
 - A Supabase project (Database URL + anon key + service-role key) with a Storage bucket named `materials` (or whatever `SUPABASE_STORAGE_BUCKET` points to).
 - An Anthropic API key.
 
+## Supabase connection strings
+
+- `DATABASE_URL` — **transaction pooler**, port 6543. Used by Prisma at runtime. Set `pgbouncer=true&connection_limit=1` in the URL.
+- `DIRECT_URL` — used by Prisma migrations (`db push`, `migrate dev`). Two viable values:
+  - **Local dev:** session pooler, port 5432 (same `aws-1-<region>.pooler.supabase.com` host). The "Direct connection" string at `db.<ref>.supabase.co:5432` is IPv6-only and fails on most home/office Wi-Fi.
+  - **Vercel/CI:** same session pooler URL works; or the direct connection if your runtime supports IPv6.
+
+Prisma reads from `.env`, not `.env.local`, so the `db:*` scripts route through `dotenv-cli`:
+
+```json
+"db:push": "dotenv -e .env.local -- prisma db push"
+```
+
 ## Deploying (Vercel)
 
-`vercel.json` sets the build command (`pnpm db:generate && pnpm build`) and bumps `maxDuration` for the two slow API routes (material processing, insight). Set the same env vars from `.env.example` in the Vercel project. **Use the Supabase pooled connection (port 6543) for `DATABASE_URL` on Vercel** — serverless instances spin up cold and exhaust direct connections quickly. Use the direct connection (port 5432) only for `DIRECT_URL` (Prisma migrations).
+`vercel.json` sets the build command (`pnpm db:generate && pnpm build`) and bumps `maxDuration` for the two slow API routes (material processing, insight). Set the same env vars from `.env.example` in the Vercel project.
 
 ## Build order (mirrors the plan)
 
