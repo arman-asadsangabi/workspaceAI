@@ -1,0 +1,147 @@
+// workspaceAI — Prisma schema
+// Source of truth for the data model. See §3 of the technical plan.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Users & roles
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  role      Role
+  createdAt DateTime @default(now())
+
+  taughtCourses Course[]        @relation("ProfessorCourses")
+  enrollments   Enrollment[]
+  events        LearningEvent[]
+}
+
+enum Role {
+  PROFESSOR
+  STUDENT
+}
+
+// Courses & enrollment
+
+model Course {
+  id          String   @id @default(cuid())
+  title       String
+  joinCode    String   @unique @default(cuid())
+  professorId String
+  professor   User     @relation("ProfessorCourses", fields: [professorId], references: [id])
+  createdAt   DateTime @default(now())
+
+  materials   Material[]
+  topics      Topic[]
+  enrollments Enrollment[]
+}
+
+model Enrollment {
+  id       String @id @default(cuid())
+  userId   String
+  courseId String
+  user     User   @relation(fields: [userId], references: [id])
+  course   Course @relation(fields: [courseId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, courseId])
+}
+
+// Uploaded source material
+
+model Material {
+  id        String         @id @default(cuid())
+  courseId  String
+  course    Course         @relation(fields: [courseId], references: [id])
+  fileName  String
+  fileUrl   String
+  rawText   String         @db.Text
+  status    MaterialStatus @default(PROCESSING)
+  error     String?
+  createdAt DateTime       @default(now())
+
+  topics Topic[]
+}
+
+enum MaterialStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+// Topics — the spine that ties everything together.
+// Both artifacts AND mastery are organized by topic.
+
+model Topic {
+  id         String  @id @default(cuid())
+  courseId   String
+  course     Course  @relation(fields: [courseId], references: [id])
+  materialId String?
+  material   Material? @relation(fields: [materialId], references: [id])
+  name       String
+  sourceText String  @db.Text
+  orderIndex Int
+
+  artifacts StudyArtifact[]
+  events    LearningEvent[]
+}
+
+// The generated study tools. ONE table, typed by `kind`,
+// with the actual content in a flexible JSON column.
+
+model StudyArtifact {
+  id        String       @id @default(cuid())
+  topicId   String
+  topic     Topic        @relation(fields: [topicId], references: [id])
+  kind      ArtifactKind
+  content   Json
+  approved  Boolean      @default(false)
+  createdAt DateTime     @default(now())
+
+  events LearningEvent[]
+}
+
+enum ArtifactKind {
+  FLASHCARDS
+  QUIZ
+  STUDY_GUIDE
+  SUMMARY
+}
+
+// Every meaningful student interaction is one row here.
+// Append-only — the fingerprint and every insight are computed from these rows.
+
+model LearningEvent {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id])
+  artifactId String
+  artifact   StudyArtifact @relation(fields: [artifactId], references: [id])
+  topicId    String
+  topic      Topic         @relation(fields: [topicId], references: [id])
+  type       EventType
+  payload    Json
+  createdAt  DateTime      @default(now())
+
+  @@index([userId, topicId])
+  @@index([topicId, createdAt])
+}
+
+enum EventType {
+  FLASHCARD_FLIPPED
+  FLASHCARD_RATED
+  QUIZ_ANSWERED
+  QUIZ_COMPLETED
+  GUIDE_VIEWED
+  SUMMARY_VIEWED
+  SESSION_TIME
+}
